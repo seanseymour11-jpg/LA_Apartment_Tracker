@@ -1,0 +1,1992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LA Apartment Tracker</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f3;color:#1a1a1a;font-size:14px}
+.app{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+
+/* SIDEBAR */
+.sidebar{background:#fff;border-right:1px solid #e8e8e6;padding:20px 16px;display:flex;flex-direction:column;gap:0}
+.logo{font-size:16px;font-weight:700;margin-bottom:2px}
+.logo-sub{font-size:11px;color:#aaa;margin-bottom:20px}
+.sidebar-section{margin-bottom:24px}
+.section-hd{font-size:10px;font-weight:700;letter-spacing:.08em;color:#bbb;text-transform:uppercase;margin-bottom:10px}
+
+/* PRIORITY SLIDERS */
+.pri-row{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.pri-label{font-size:12px;color:#444;width:100px;flex-shrink:0}
+.pri-track{flex:1;height:6px;background:#f0f0ee;border-radius:3px;cursor:pointer;position:relative}
+.pri-fill{height:100%;border-radius:3px;background:#1a1a1a;transition:width .1s}
+.pri-val{font-size:11px;font-weight:700;color:#1a1a1a;width:28px;text-align:right}
+
+/* LISTING CARDS IN SIDEBAR */
+.listing-item{padding:10px 12px;border-radius:8px;margin-bottom:6px;cursor:pointer;border:1px solid #e8e8e6;background:#fafaf8;transition:border-color .15s}
+.listing-item:hover{border-color:#bbb}
+.listing-item.active{border-color:#1a1a1a;background:#fff}
+.li-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:3px}
+.li-name{font-size:12px;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li-score{font-size:13px;font-weight:700}
+.li-sub{font-size:11px;color:#888}
+.li-bar{height:3px;border-radius:2px;margin-top:6px;background:#f0f0ee;overflow:hidden}
+.li-bar-fill{height:100%;border-radius:2px;transition:width .3s}
+
+.add-btn{width:100%;padding:9px;border:1px dashed #ccc;border-radius:8px;background:none;color:#888;font-size:12px;cursor:pointer;font-family:inherit;margin-top:4px}
+.add-btn:hover{border-color:#999;color:#555}
+
+/* MAIN */
+.main{padding:24px;overflow-y:auto}
+.tabs{display:flex;gap:2px;border-bottom:1px solid #e8e8e6;margin-bottom:24px}
+.tab{padding:8px 16px;font-size:13px;color:#999;cursor:pointer;border:none;background:none;border-bottom:2px solid transparent;margin-bottom:-1px;font-family:inherit;font-weight:500}
+.tab.on{color:#1a1a1a;border-bottom-color:#1a1a1a}
+.pane{display:none}.pane.on{display:block}
+
+/* STAT STRIP */
+.stat-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:24px}
+.stat{background:#fff;border:1px solid #e8e8e6;border-radius:10px;padding:14px 16px}
+.stat-n{font-size:22px;font-weight:700;line-height:1}
+.stat-l{font-size:11px;color:#aaa;margin-top:3px}
+
+/* LISTING DETAIL */
+.detail-card{background:#fff;border:1px solid #e8e8e6;border-radius:12px;padding:20px;margin-bottom:16px}
+.detail-hd{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px}
+.detail-addr{font-size:16px;font-weight:700;margin-bottom:3px}
+.detail-nbhd{font-size:13px;color:#888}
+.score-circle{width:64px;height:64px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0}
+.score-num{font-size:22px;font-weight:800;line-height:1}
+.score-lbl{font-size:9px;font-weight:600;letter-spacing:.05em}
+.cat-bars{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;margin-top:12px}
+.cat-row{display:flex;align-items:center;gap:8px}
+.cat-name{font-size:11px;color:#888;width:80px;flex-shrink:0}
+.cat-track{flex:1;height:5px;background:#f0f0ee;border-radius:3px;overflow:hidden}
+.cat-fill{height:100%;border-radius:3px}
+.cat-score{font-size:11px;font-weight:600;width:24px;text-align:right}
+
+/* BADGES */
+.badge{font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;white-space:nowrap}
+.b-green{background:#e6f4d8;color:#2a6000}
+.b-blue{background:#ddeeff;color:#0044aa}
+.b-amber{background:#fff0cc;color:#7a4400}
+.b-gray{background:#eee;color:#555}
+.b-red{background:#fde8e8;color:#aa0000}
+
+/* COMPARE TABLE */
+.cmp-table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.cmp-table th{font-size:11px;font-weight:700;color:#aaa;padding:10px 12px;border-bottom:1px solid #eee;text-align:left}
+.cmp-table td{padding:10px 12px;border-bottom:1px solid #f5f5f3;vertical-align:top}
+.cmp-table tr:last-child td{border:none}
+.best{font-weight:700;color:#2a6000}
+
+/* MAP */
+#map-container{background:#e8eef4;border-radius:12px;overflow:hidden;position:relative;border:1px solid #d0d8e0}
+.map-pin{position:absolute;transform:translate(-50%,-100%);cursor:pointer;transition:transform .15s}
+.map-pin:hover{transform:translate(-50%,-100%) scale(1.1)}
+.pin-bubble{background:#1a1a1a;color:#fff;border-radius:20px;padding:4px 10px;font-size:11px;font-weight:700;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.pin-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.pin-tail{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;margin:0 auto}
+.map-tooltip{position:absolute;background:#fff;border:1px solid #e8e8e6;border-radius:8px;padding:8px 12px;font-size:12px;pointer-events:none;z-index:10;min-width:140px;box-shadow:0 4px 12px rgba(0,0,0,.1)}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100;display:none;align-items:center;justify-content:center}
+.modal-overlay.on{display:flex}
+.modal{background:#fff;border-radius:14px;padding:24px;width:460px;max-width:calc(100vw - 32px)}
+.modal h3{font-size:16px;font-weight:700;margin-bottom:18px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.form-row.full{grid-template-columns:1fr}
+label{font-size:11px;font-weight:600;color:#888;display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+input,select,textarea{width:100%;font-size:13px;padding:8px 10px;border:1px solid #ddd;border-radius:8px;background:#fff;color:#1a1a1a;font-family:inherit;outline:none}
+input:focus,select:focus,textarea:focus{border-color:#1a1a1a}
+textarea{resize:vertical;min-height:56px}
+.btn-row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.btn-primary{padding:9px 20px;font-size:13px;font-weight:700;background:#1a1a1a;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:inherit}
+.btn-cancel{padding:9px 16px;font-size:13px;background:none;border:1px solid #ddd;color:#888;cursor:pointer;font-family:inherit;border-radius:8px}
+.days-chip{font-size:12px;font-weight:700;padding:4px 12px;border-radius:20px;margin-left:auto}
+.top-hd{display:flex;align-items:center;gap:12px;margin-bottom:24px}
+.top-hd h1{font-size:20px;font-weight:800}
+.del-x{background:none;border:none;cursor:pointer;color:#ccc;font-size:16px;padding:0 2px;line-height:1}
+.del-x:hover{color:#c00}
+.empty{font-size:13px;color:#bbb;padding:20px 0}
+.apt-popup .leaflet-popup-content-wrapper{border-radius:10px;border:1px solid #e8e8e6;box-shadow:0 4px 16px rgba(0,0,0,.12);padding:0}
+.apt-popup .leaflet-popup-content{margin:12px 14px;font-size:13px}
+.apt-popup .leaflet-popup-tip{background:#fff}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="logo">LA Apt Tracker</div>
+    <div class="logo-sub">22 y/o · 3–4 roommates · Aug 1</div>
+
+    <div class="sidebar-section">
+      <div class="section-hd">Priority weights</div>
+      <div id="priority-sliders"></div>
+      <div style="font-size:10px;color:#bbb;margin-top:4px">Click bars to adjust · scores update live</div>
+    </div>
+
+    <div class="sidebar-section" style="flex:1">
+      <div class="section-hd">Your listings</div>
+      <div id="sidebar-listings"></div>
+      <button class="add-btn" onclick="openModal()">+ Add listing</button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="top-hd">
+      <h1>Apartment search</h1>
+      <span id="days-chip" class="days-chip b-amber">57 days to Aug 1</span>
+    </div>
+
+    <div class="tabs">
+      <button class="tab on" onclick="show('overview')">Overview</button>
+      <button class="tab" onclick="show('neighborhoods')">Neighborhoods</button>
+      <button class="tab" onclick="show('compare')">Compare</button>
+    </div>
+
+    <!-- OVERVIEW -->
+    <div id="pane-overview" class="pane on">
+      <div class="stat-strip">
+        <div class="stat"><div class="stat-n" id="st-total">0</div><div class="stat-l">Listings tracked</div></div>
+        <div class="stat"><div class="stat-n" id="st-toured">0</div><div class="stat-l">Toured</div></div>
+        <div class="stat"><div class="stat-n" id="st-avg">—</div><div class="stat-l">Avg rent/mo</div></div>
+        <div class="stat" onclick="togglePP()" style="cursor:pointer;user-select:none" title="Click to toggle 3/4 roommates"><div class="stat-n" id="st-pp">—</div><div class="stat-l" id="st-pp-label">Per person (4) ↕</div></div>
+      </div>
+      <div id="overview-cards"></div>
+    </div>
+
+    <!-- COMPARE -->
+    <div id="pane-compare" class="pane">
+      <div id="map-container" style="height:420px;margin-bottom:20px;border-radius:12px;overflow:hidden;border:1px solid #d0d8e0;position:relative"></div>
+      <div id="compare-table"></div>
+    </div>
+
+    <!-- NEIGHBORHOODS -->
+    <div id="pane-neighborhoods" class="pane">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <div>
+          <div style="font-size:13px;font-weight:600">Drag to rank by preference</div>
+          <div style="font-size:11px;color:#aaa;margin-top:2px">Left = most preferred &middot; right = least &middot; scores live-update with your weights</div>
+        </div>
+        <button class="btn-primary" style="font-size:12px;padding:7px 14px" onclick="openNbhdModal()">+ Add neighborhood</button>
+      </div>
+      <div id="nbhd-rank-board" style="overflow-x:auto;padding-bottom:8px;margin-bottom:20px"></div>
+      <div id="nbhd-detail"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal" style="width:500px">
+    <h3>Add a listing</h3>
+
+    <!-- URL paste zone -->
+    <div id="url-zone">
+      <label>Paste a Zillow or Apartments.com link</label>
+      <div style="display:flex;gap:8px;margin-bottom:6px">
+        <input id="f-url" type="url" placeholder="https://www.zillow.com/homedetails/..." style="flex:1">
+        <button class="btn-primary" id="parse-btn" onclick="parseUrl()" style="white-space:nowrap;padding:8px 14px">Auto-fill ↗</button>
+      </div>
+      <div id="parse-status" style="font-size:11px;color:#aaa;margin-bottom:12px;min-height:16px"></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+        <div style="flex:1;height:1px;background:#eee"></div>
+        <span style="font-size:11px;color:#bbb">or fill in manually</span>
+        <div style="flex:1;height:1px;background:#eee"></div>
+      </div>
+    </div>
+
+    <!-- Manual fields -->
+    <div class="form-row">
+      <div><label>Address</label><input id="f-addr" type="text" placeholder="4231 Glencoe Ave"></div>
+      <div>
+        <label>Zip code</label>
+        <div style="display:flex;gap:6px;align-items:center">
+          <input id="f-zip" type="text" maxlength="5" placeholder="90066" style="width:90px;flex-shrink:0" oninput="onZipInput(this.value)">
+          <span id="f-nbhd-resolved" style="font-size:12px;color:#888;flex:1"></span>
+        </div>
+        <input type="hidden" id="f-nbhd" value="">
+      </div>
+    </div>
+    <div class="form-row" style="grid-template-columns:1fr 1fr 1fr">
+      <div><label>Type</label>
+        <select id="f-type">
+          <option value="">— Select —</option>
+          <option>Apartment</option>
+          <option>Townhouse</option>
+          <option>House</option>
+          <option>Condo</option>
+          <option>Duplex</option>
+          <option>Studio</option>
+          <option>Loft</option>
+        </select>
+      </div>
+      <div><label>Beds</label><select id="f-beds"><option>3</option><option>4</option></select></div>
+      <div><label>Monthly rent ($)</label><input id="f-rent" type="number" placeholder="4200"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Status</label>
+        <select id="f-status">
+          <option>Interested</option><option>Tour scheduled</option><option>Toured</option><option>Applied</option><option>Passed</option>
+        </select>
+      </div>
+      <div><label>Tour date</label><input id="f-date" type="date"></div>
+    </div>
+    <div class="form-row full"><label>Notes</label><textarea id="f-notes" placeholder="Parking, laundry, vibe, landlord notes..."></textarea></div>
+    <div id="url-source" style="font-size:11px;color:#aaa;margin-top:4px;display:none"></div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="addListing()">Save listing</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+
+const NBHDS = {
+  'West LA':      {walk:90, transit:65, nightlife:52, safety:78, value:45, rent:[3600,5200], lat:34.0393, lng:-118.4432,
+    note:'Walk Score 90 — 7th most walkable in LA. Expo/Bundy Metro stop. Quieter and residential; the lowest nightlife of any option here, which matters at 22. Good if you want a calmer base with beach proximity.'},
+  'Culver City':  {walk:76, transit:72, nightlife:70, safety:80, value:55, rent:[4100,5500], lat:34.0211, lng:-118.3965,
+    note:'Walk Score 76 city avg; downtown core hits 92. Metro E Line is the best rail transit on the westside — direct to Santa Monica and DTLA. Strong food/bar scene on Culver Blvd. Sony, Apple, Amazon nearby.'},
+  'Echo Park':    {walk:82, transit:75, nightlife:88, safety:58, value:90, rent:[2000,3600], lat:34.0782, lng:-118.2606,
+    note:'Walk Score 82 — 18th most walkable in LA. Best value by far: 3-beds under $3,500. Sunset Blvd music/bar scene, Echo Park Lake, Dodger Stadium. Most central option. Safety score lower than westside — worth noting.'},
+  'Silver Lake':  {walk:81, transit:62, nightlife:82, safety:65, value:65, rent:[3500,4800], lat:34.0870, lng:-118.2694,
+    note:'Walk Score 81 — 20th most walkable. Strong Sunset Junction scene — coffee, bars, restaurants. Hilly terrain means a car still helps. Best of both worlds between Echo Park energy and westside polish.'},
+  'Mar Vista':    {walk:75, transit:50, nightlife:52, safety:76, value:70, rent:[3200,4600], lat:34.0016, lng:-118.4355,
+    note:'Walk Score 75; rated very bikeable. Quieter westside neighborhood between Venice and Culver City. Underrated for the price. Weekly farmers market, Mitsuwa nearby. Good safety, lower nightlife scene.'},
+  'Los Feliz':    {walk:78, transit:62, nightlife:72, safety:72, value:68, rent:[3400,5000], lat:34.1018, lng:-118.2897,
+    note:'Walk Score 78 neighborhood avg. Village feel along Hillhurst/Vermont. Right next to Griffith Park. Good bars and restaurants. Scores vary block-by-block — flat commercial strips very walkable, hillside pockets less so.'},
+};
+
+// ── ZIP CODE TABLE ─────────────────────────────────────────────────────────────
+// Maps LA zip codes → { nbhd, lat, lng, walk, transit, nightlife, safety, value, rent, note }
+// walk/transit from Walk Score data; other scores calibrated for 22-year-olds
+
+const ZIP_DATA = {
+  // West LA / Sawtelle / Brentwood
+  '90025':{nbhd:'West LA',     lat:34.0404,lng:-118.4508,walk:88,transit:62,nightlife:55,safety:78,value:44,rent:[3800,5400],note:'Walk Score 88. West LA/Sawtelle corridor. Ramen Row, UCLA adjacent, Expo line nearby.'},
+  '90064':{nbhd:'West LA',     lat:34.0340,lng:-118.4232,walk:85,transit:58,nightlife:50,safety:80,value:46,rent:[3700,5200],note:'Rancho Park/West LA. Quiet, residential. Good safety, lower nightlife.'},
+  '90049':{nbhd:'West LA',     lat:34.0641,lng:-118.4747,walk:72,transit:48,nightlife:42,safety:84,value:38,rent:[4200,6500],note:'Brentwood. Very safe, expensive. Lower walkability, car-dependent.'},
+  '90066':{nbhd:'Mar Vista',   lat:34.0016,lng:-118.4275,walk:75,transit:50,nightlife:52,safety:76,value:70,rent:[3200,4600],note:'Mar Vista core. Walk Score 75. Farmers market on Venice Blvd, bikeable, underpriced.'},
+  '90291':{nbhd:'Venice',      lat:33.9850,lng:-118.4695,walk:83,transit:52,nightlife:75,safety:64,value:52,rent:[3600,5500],note:'Venice. Walk Score 83. Abbot Kinney, beach access, strong bar/restaurant scene.'},
+  '90292':{nbhd:'Marina del Rey',lat:33.9803,lng:-118.4517,walk:70,transit:45,nightlife:60,safety:78,value:48,rent:[3800,5600],note:'Marina del Rey. Waterfront living, quieter nightlife, higher rent.'},
+  // Culver City
+  '90230':{nbhd:'Culver City', lat:34.0067,lng:-118.3964,walk:74,transit:68,nightlife:65,safety:79,value:58,rent:[3900,5200],note:'Culver City south. Metro E Line accessible. Fox Hills area.'},
+  '90232':{nbhd:'Culver City', lat:34.0211,lng:-118.3965,walk:92,transit:72,nightlife:72,safety:80,value:55,rent:[4100,5500],note:'Culver City downtown core. Walk Score 92. Best restaurants, Sony nearby, Metro E Line.'},
+  // Echo Park / Silver Lake / Los Feliz
+  '90026':{nbhd:'Echo Park',   lat:34.0782,lng:-118.2606,walk:82,transit:75,nightlife:88,safety:58,value:90,rent:[2000,3600],note:'Echo Park core. Walk Score 82. Best value, Sunset Blvd scene, Echo Park Lake.'},
+  '90029':{nbhd:'Silver Lake', lat:34.0870,lng:-118.2894,walk:81,transit:68,nightlife:84,safety:62,value:68,rent:[3200,4600],note:'Silver Lake/East Hollywood. Walk Score 81. Sunset Junction, strong nightlife.'},
+  '90039':{nbhd:'Silver Lake', lat:34.1085,lng:-118.2627,walk:76,transit:60,nightlife:78,safety:65,value:66,rent:[3400,4800],note:'Atwater Village/Silver Lake north. More residential, hilly, quieter.'},
+  '90027':{nbhd:'Los Feliz',   lat:34.1018,lng:-118.2897,walk:80,transit:64,nightlife:75,safety:72,value:66,rent:[3400,5000],note:'Los Feliz. Walk Score 80. Hillhurst/Vermont village, Griffith Park access.'},
+  // Hollywood / East Hollywood
+  '90028':{nbhd:'Hollywood',   lat:34.1016,lng:-118.3267,walk:88,transit:78,nightlife:90,safety:52,value:72,rent:[2800,4500],note:'Hollywood. Very walkable, strong nightlife, higher crime. Young crowd.'},
+  '90038':{nbhd:'Hollywood',   lat:34.0900,lng:-118.3246,walk:84,transit:72,nightlife:82,safety:55,value:75,rent:[2600,4200],note:'East Hollywood/Melrose. Walkable, great food, affordable relative to scene.'},
+  // Koreatown / Westlake
+  '90005':{nbhd:'Koreatown',   lat:34.0577,lng:-118.3016,walk:93,transit:87,nightlife:88,safety:56,value:88,rent:[2200,3800],note:'Koreatown. Walk Score 93, Transit Score 87. Best transit in the city, amazing food, very affordable. Safety lower.'},
+  '90006':{nbhd:'Koreatown',   lat:34.0497,lng:-118.2997,walk:91,transit:85,nightlife:84,safety:54,value:90,rent:[2000,3500],note:'South Koreatown/Pico-Union. Exceptional walkability and transit. Lowest rent on this list.'},
+  // Mid-City / Miracle Mile
+  '90036':{nbhd:'Mid-City',    lat:34.0696,lng:-118.3564,walk:86,transit:68,nightlife:70,safety:68,value:65,rent:[3200,4800],note:'Fairfax/Mid-City. Walk Score 86. The Grove, Farmers Market nearby. Good value.'},
+  '90019':{nbhd:'Mid-City',    lat:34.0488,lng:-118.3474,walk:82,transit:65,nightlife:62,safety:66,value:72,rent:[2800,4400],note:'Mid-City west. Walkable, transitional neighborhood, good value for central location.'},
+  // Palms / Mar Vista adjacent
+  '90034':{nbhd:'Palms',       lat:34.0151,lng:-118.3964,walk:77,transit:62,nightlife:58,safety:72,value:74,rent:[2900,4300],note:'Palms. Underrated, very affordable for westside proximity. Metro E accessible.'},
+  // Atwater / Glassell Park
+  '90031':{nbhd:'Atwater Village',lat:34.0946,lng:-118.2196,walk:72,transit:56,nightlife:65,safety:68,value:76,rent:[2800,4200],note:'Atwater Village/Glassell Park. Up-and-coming, artsy, affordable. Less transit.'},
+  // Long Beach / South Bay (less likely but included)
+  '90710':{nbhd:'Harbor City',  lat:33.7916,lng:-118.3044,walk:55,transit:42,nightlife:38,safety:62,value:80,rent:[2200,3400],note:'Harbor City/South Bay. Very affordable, far from central LA scene.'},
+};
+
+// Given a zip, return the data entry or a generic fallback
+function zipLookup(zip) {
+  return ZIP_DATA[zip] || null;
+}
+
+// Auto-add a neighborhood from zip data if not already in NBHDS
+function ensureNbhdFromZip(zip) {
+  const zd = zipLookup(zip);
+  if (!zd) return null;
+  const name = zd.nbhd;
+  if (!NBHDS[name]) {
+    NBHDS[name] = {
+      walk: zd.walk, transit: zd.transit, nightlife: zd.nightlife,
+      safety: zd.safety, value: zd.value, rent: zd.rent,
+      lat: zd.lat, lng: zd.lng, note: zd.note
+    };
+    if (!nbhdRankOrder.includes(name)) nbhdRankOrder.push(name);
+  }
+  return name;
+}
+
+// Live API lookup for unknown zips — populates ZIP_DATA + NBHDS in real time
+async function lookupUnknownZip(zip, statusElId, hiddenElId) {
+  const statusEl = document.getElementById(statusElId);
+  const hiddenEl = document.getElementById(hiddenElId);
+
+  statusEl.textContent = 'Looking up ' + zip + '…';
+  statusEl.style.color = '#BA7517';
+
+  const prompt = `You are a Los Angeles real estate expert. The zip code ${zip} is in the Los Angeles area. Research this zip code and return ONLY a valid JSON object — no markdown, no extra text.
+
+Return exactly this shape:
+{
+  "nbhd": "Official neighborhood name (e.g. Koreatown, Wilshire Center, Boyle Heights)",
+  "walk": 75,
+  "transit": 68,
+  "nightlife": 72,
+  "safety": 60,
+  "value": 80,
+  "rent_lo": 2800,
+  "rent_hi": 4500,
+  "lat": 34.0607,
+  "lng": -118.3005,
+  "note": "2-3 sentence honest description of neighborhood vibe, who lives there, key streets/landmarks"
+}
+
+Scoring (0-100, calibrated for 22-year-old recent grad in LA 2026):
+- walk: Walk Score estimate based on street density and amenities
+- transit: Transit Score (0=no transit, 100=excellent metro/bus)
+- nightlife: bars, restaurants, music venues density for young people
+- safety: relative to LA average (100=very safe, 50=average, 30=higher crime)
+- value: rent value vs LA market (100=great deal, 30=expensive)
+- rent_lo/rent_hi: realistic 3-bedroom rent range in dollars
+- lat/lng: center coordinates of this zip code
+
+Return ONLY the JSON.`;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 400,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    if (!resp.ok) throw new Error('API ' + resp.status);
+    const data = await resp.json();
+    const text = (data.content?.find(b => b.type === 'text')?.text || '').trim();
+    const d = JSON.parse(text.replace(/```json|```/g, '').trim());
+
+    // Cache in ZIP_DATA
+    ZIP_DATA[zip] = {
+      nbhd: d.nbhd, lat: d.lat, lng: d.lng,
+      walk: d.walk, transit: d.transit, nightlife: d.nightlife,
+      safety: d.safety, value: d.value,
+      rent: [d.rent_lo, d.rent_hi], note: d.note
+    };
+
+    // Add to NBHDS if new
+    if (!NBHDS[d.nbhd]) {
+      NBHDS[d.nbhd] = {
+        walk: d.walk, transit: d.transit, nightlife: d.nightlife,
+        safety: d.safety, value: d.value, rent: [d.rent_lo, d.rent_hi],
+        lat: d.lat, lng: d.lng, note: d.note
+      };
+      if (!nbhdRankOrder.includes(d.nbhd)) nbhdRankOrder.push(d.nbhd);
+    }
+
+    statusEl.textContent = '→ ' + d.nbhd + ' (looked up)';
+    statusEl.style.color = '#2a6000';
+    hiddenEl.value = d.nbhd;
+    return d.nbhd;
+
+  } catch(err) {
+    statusEl.textContent = 'Lookup failed — saved as Other';
+    statusEl.style.color = '#aaa';
+    hiddenEl.value = 'Other';
+    console.error('zip lookup error', err);
+    return null;
+  }
+}
+
+async function onZipInput(zip) {
+  const el = document.getElementById('f-nbhd-resolved');
+  const hidden = document.getElementById('f-nbhd');
+  if (zip.length === 5) {
+    const zd = zipLookup(zip);
+    if (zd) {
+      el.textContent = '→ ' + zd.nbhd;
+      el.style.color = '#2a6000';
+      hidden.value = zd.nbhd;
+    } else {
+      // Not in local table — call API
+      await lookupUnknownZip(zip, 'f-nbhd-resolved', 'f-nbhd');
+    }
+  } else {
+    el.textContent = '';
+    hidden.value = '';
+  }
+}
+
+async function onZipInputEdit(zip) {
+  const el = document.getElementById('e-nbhd-resolved');
+  const hidden = document.getElementById('e-nbhd');
+  if (zip.length === 5) {
+    const zd = zipLookup(zip);
+    if (zd) {
+      el.textContent = '→ ' + zd.nbhd;
+      el.style.color = '#2a6000';
+      hidden.value = zd.nbhd;
+    } else {
+      await lookupUnknownZip(zip, 'e-nbhd-resolved', 'e-nbhd');
+    }
+  } else {
+    el.textContent = '';
+  }
+}
+
+
+const CATEGORIES = [
+  {key:'rent',     label:'Low rent',        color:'#E24B4A'},
+  {key:'nightlife',label:'Nightlife',        color:'#7F77DD'},
+  {key:'walk',     label:'Walkability',      color:'#1D9E75'},
+  {key:'safety',   label:'Safety',           color:'#378ADD'},
+  {key:'value',    label:'Value for money',  color:'#BA7517'},
+];
+
+// Weights (0-100)
+let weights = {rent:80, nightlife:75, walk:70, safety:60, value:70, location:80};
+
+// Compute location fit score (0-100) based on neighborhood rank order
+function locationFitScore(nbhd) {
+  const idx = nbhdRankOrder.indexOf(nbhd);
+  if (idx < 0) return 40; // unknown nbhd = neutral
+  const total = nbhdRankOrder.length;
+  // #1 = 100, last = max(20, drops by ~15 per rank)
+  const step = total > 1 ? Math.round(80 / (total - 1)) : 0;
+  return Math.max(20, 100 - idx * step);
+}
+
+// Listings are loaded from shared storage on init — start empty
+let listings = [];
+let nextId = 1;
+let activeId = null;
+
+// ── SCORING ───────────────────────────────────────────────────────────────────
+
+function scoreForListing(l) {
+  // Prefer zip-level data for coordinates, fall back to nbhd centroid
+  const zd = l.zip ? zipLookup(l.zip) : null;
+  const n = NBHDS[l.nbhd] || (zd ? {walk:zd.walk,transit:zd.transit,nightlife:zd.nightlife,safety:zd.safety,value:zd.value,rent:zd.rent,lat:zd.lat,lng:zd.lng} : NBHDS['Echo Park']);
+  const maxRent = 6400, minRent = 2000;
+  const rentScore = Math.round(Math.max(0, Math.min(100, (maxRent - l.rent) / (maxRent - minRent) * 100)));
+  const cats = {
+    rent:     rentScore,
+    nightlife:n.nightlife,
+    walk:     n.walk,
+    safety:   n.safety,
+    value:    n.value,
+    location: locationFitScore(l.nbhd),
+  };
+  const totalW = Object.values(weights).reduce((a,b)=>a+b,0);
+  // CATEGORIES drives sidebar sliders; location is scored separately
+  const raw = CATEGORIES.reduce((s,c) => s + weights[c.key] * cats[c.key], 0)
+            + weights.location * cats.location;
+  return { score: Math.round(raw / totalW), cats };
+}
+
+function scoreColor(s) {
+  if (s >= 75) return '#2a6000';
+  if (s >= 55) return '#7a4400';
+  return '#aa0000';
+}
+function scoreBg(s) {
+  if (s >= 75) return '#e6f4d8';
+  if (s >= 55) return '#fff0cc';
+  return '#fde8e8';
+}
+
+// ── RENDER SIDEBAR ────────────────────────────────────────────────────────────
+
+function renderSidebar() {
+  // Priority sliders
+  document.getElementById('priority-sliders').innerHTML = CATEGORIES.map(c => `
+    <div class="pri-row">
+      <span class="pri-label">${c.label}</span>
+      <div class="pri-track" id="pt-${c.key}" onclick="adjustWeight('${c.key}',event)">
+        <div class="pri-fill" id="pf-${c.key}" style="width:${weights[c.key]}%;background:${c.color}"></div>
+      </div>
+      <span class="pri-val" id="pv-${c.key}">${weights[c.key]}</span>
+    </div>`).join('');
+
+  // Listing items
+  const el = document.getElementById('sidebar-listings');
+  if (!listings.length) { el.innerHTML = '<div class="empty">No listings yet</div>'; return; }
+  el.innerHTML = listings.map(l => {
+    const {score} = scoreForListing(l);
+    const pct = score;
+    return `<div class="listing-item${l.id===activeId?' active':''}" onclick="selectListing(${l.id})">
+      <div class="li-top">
+        <span class="li-name">${l.addr}</span>
+        <div style="display:flex;gap:2px;flex-shrink:0">
+          <button class="del-x" title="Edit" onclick="event.stopPropagation();openEditModal(${l.id})" style="color:#bbb;font-size:13px">✎</button>
+          <button class="del-x" onclick="event.stopPropagation();removeListing(${l.id})" title="Remove">&times;</button>
+        </div>
+      </div>
+      <div class="li-sub">${l.type?l.type+' · ':''}${l.nbhd}${l.zip?' · '+l.zip:''} · ${l.beds}bd · $${l.rent.toLocaleString()}</div>
+      <div class="li-bar"><div class="li-bar-fill" style="width:${pct}%;background:${scoreColor(score)}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function adjustWeight(key, e) {
+  const bar = document.getElementById('pt-'+key);
+  const rect = bar.getBoundingClientRect();
+  const pct = Math.round(Math.max(5, Math.min(100, (e.clientX-rect.left)/rect.width*100)));
+  weights[key] = pct;
+  document.getElementById('pf-'+key).style.width = pct+'%';
+  document.getElementById('pv-'+key).textContent = pct;
+  renderAll(); // renderAll calls saveAppState
+}
+
+// ── OVERVIEW ──────────────────────────────────────────────────────────────────
+
+function renderOverview() {
+  const active = listings.filter(l=>l.status!=='Passed');
+
+  // Stats
+  document.getElementById('st-total').textContent = listings.length;
+  document.getElementById('st-toured').textContent = listings.filter(l=>l.status==='Toured').length;
+  if (listings.length) {
+    const avg = Math.round(listings.reduce((s,l)=>s+l.rent,0)/listings.length);
+    document.getElementById('st-avg').textContent = '$'+avg.toLocaleString();
+    const ppDiv = parseInt(window._ppDiv||4);
+    document.getElementById('st-pp').textContent = '$'+Math.round(avg/ppDiv).toLocaleString();
+    document.getElementById('st-pp-label').textContent = 'Per person ('+ppDiv+') ↕';
+  }
+
+  const el = document.getElementById('overview-cards');
+  if (!listings.length) { el.innerHTML = '<div class="empty">Add a listing to get started.</div>'; return; }
+
+  const scored = listings.map(l => ({...l, ...scoreForListing(l)})).sort((a,b)=>b.score-a.score);
+
+  el.innerHTML = scored.map((l,i) => {
+    const statusClass = {Toured:'b-green','Tour scheduled':'b-blue',Applied:'b-blue',Interested:'b-amber',Passed:'b-gray'}[l.status]||'b-gray';
+    return `<div class="detail-card${l.id===activeId?' ':''}${i===0&&l.status!=='Passed'?' ':''}" style="${i===0&&l.status!=='Passed'?'border:2px solid #1a1a1a':''}" onclick="selectListing(${l.id})">
+      <div class="detail-hd">
+        <div>
+          <div class="detail-addr">${l.addr}</div>
+          <div class="detail-nbhd">${l.type?'<span style="background:#f0f0ee;color:#555;font-size:10px;font-weight:600;padding:2px 7px;border-radius:10px;margin-right:5px">'+l.type+'</span>':''} ${l.nbhd} · ${l.beds}bd · $${l.rent.toLocaleString()}/mo · <span class="badge ${statusClass}">${l.status}</span></div>
+        </div>
+        <div class="score-circle" style="background:${scoreBg(l.score)};margin-left:12px">
+          <span class="score-num" style="color:${scoreColor(l.score)}">${l.score}</span>
+          <span class="score-lbl" style="color:${scoreColor(l.score)}">SCORE</span>
+        </div>
+      </div>
+      <div class="cat-bars">
+        ${CATEGORIES.map(c=>`
+          <div class="cat-row">
+            <span class="cat-name">${c.label}</span>
+            <div class="cat-track"><div class="cat-fill" style="width:${l.cats[c.key]}%;background:${c.color}"></div></div>
+            <span class="cat-score">${l.cats[c.key]}</span>
+          </div>`).join('')}
+      </div>
+      ${l.notes?`<div style="font-size:12px;color:#888;margin-top:12px;padding-top:12px;border-top:1px solid #f5f5f3">${l.notes}</div>`:''}
+      ${l.url?`<div style="margin-top:8px"><a href="${l.url}" target="_blank" style="font-size:11px;color:#378ADD;text-decoration:none">View on ${new URL(l.url).hostname.replace('www.','')} ↗</a></div>`:''}
+    </div>`;
+  }).join('');
+}
+
+// ── COMPARE ───────────────────────────────────────────────────────────────────
+
+function catColor(score) {
+  if (score >= 75) return { bg:'#e6f4d8', text:'#2a6000' };
+  if (score >= 55) return { bg:'#fff0cc', text:'#7a4400' };
+  return { bg:'#fde8e8', text:'#aa0000' };
+}
+
+function renderCompare() {
+  renderMap();
+  const el = document.getElementById('compare-table');
+  const active = listings.filter(l=>l.status!=='Passed');
+  if (active.length < 1) { el.innerHTML='<div class="empty">Add listings to compare.</div>'; return; }
+
+  const scored = active.map(l=>({...l,...scoreForListing(l)})).sort((a,b)=>b.score-a.score);
+  const lowestRent = Math.min(...scored.map(l=>l.rent));
+  const ppDiv = parseInt(window._ppDiv||4);
+  const statusCls = {Toured:'b-green','Tour scheduled':'b-blue',Applied:'b-blue',Interested:'b-amber',Passed:'b-gray'};
+
+  // Build visual grid: rows = criteria, cols = listings
+  const catRows = [
+    { label:'Overall',      key:'score',     isOverall:true },
+    { label:'Low rent',     key:'rent',      cat:true, color:'#E24B4A' },
+    { label:'Nightlife',    key:'nightlife', cat:true, color:'#7F77DD' },
+    { label:'Walkability',  key:'walk',      cat:true, color:'#1D9E75' },
+    { label:'Safety',       key:'safety',    cat:true, color:'#378ADD' },
+    { label:'Value',        key:'value',     cat:true, color:'#BA7517' },
+    { label:'Location fit', key:'location',  cat:true, color:'#D85A30' },
+  ];
+
+  const colW = Math.max(120, Math.floor(560 / scored.length));
+
+  let html = `<div style="overflow-x:auto">
+    <table style="border-collapse:separate;border-spacing:4px;font-family:-apple-system,sans-serif;min-width:${140+scored.length*colW}px">
+      <thead>
+        <tr>
+          <td style="width:120px"></td>
+          ${scored.map(l=>`
+            <td style="width:${colW}px;padding:10px 8px;background:#f8f8f6;border-radius:8px;vertical-align:top">
+              <div style="font-size:12px;font-weight:700;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${l.addr.length>22?l.addr.substring(0,22)+'…':l.addr}</div>
+              <div style="font-size:10px;color:#aaa;margin-bottom:4px">${l.nbhd}${l.zip?' · '+l.zip:''}</div>
+              <div style="font-size:11px;color:#555;margin-bottom:3px">${l.type?l.type+' · ':''}${l.beds}bd · $${l.rent.toLocaleString()}/mo</div>
+              <div style="font-size:10px;color:#888;margin-bottom:4px">$${Math.round(l.rent/ppDiv).toLocaleString()}/person (${ppDiv})</div>
+              <span class="badge ${statusCls[l.status]||'b-gray'}" style="font-size:9px">${l.status}</span>
+            </td>`).join('')}
+        </tr>
+      </thead>
+      <tbody>
+        ${catRows.map(row => {
+          // Add a subtle divider before location row
+          const isDivider = row.key === 'location';
+          return `<tr${isDivider ? ' style="border-top:4px solid transparent"' : ''}>
+            <td style="padding:6px 8px;font-size:11px;color:${isDivider?'#D85A30':'#999'};font-weight:600;text-transform:uppercase;letter-spacing:.05em;vertical-align:middle;white-space:nowrap;${isDivider?'padding-top:12px':''}">
+              ${row.color ? `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${row.color};margin-right:5px;vertical-align:middle"></span>` : ''}${row.label}
+            </td>
+            ${scored.map(l => {
+              const val = row.isOverall ? l.score : l.cats[row.key];
+              const {bg, text} = catColor(val);
+              const isBest = row.key==='rent'
+                ? l.rent === lowestRent
+                : val === Math.max(...scored.map(x => row.isOverall ? x.score : x.cats[row.key]));
+              return `<td style="padding:4px${isDivider?';padding-top:12px':''}">
+                <div style="
+                  background:${bg};
+                  color:${text};
+                  font-size:${row.isOverall?'22px':'18px'};
+                  font-weight:800;
+                  text-align:center;
+                  padding:${row.isOverall?'12px 8px':'9px 8px'};
+                  border-radius:8px;
+                  border:${isBest?'2px solid '+text:'2px solid transparent'};
+                  position:relative;
+                ">
+                  ${val}
+                  ${isBest ? `<div style="position:absolute;top:3px;right:5px;font-size:8px;font-weight:700;opacity:.7">★</div>` : ''}
+                </div>
+              </td>`;
+            }).join('')}
+          </tr>`;
+        }).join('')}
+        <tr>
+          <td style="padding:6px 8px;font-size:11px;color:#999;font-weight:600;text-transform:uppercase;letter-spacing:.05em">Notes</td>
+          ${scored.map(l=>`<td style="padding:4px 8px;font-size:11px;color:#888;vertical-align:top">${l.notes||'—'}</td>`).join('')}
+        </tr>
+      </tbody>
+    </table>
+  </div>`;
+
+  // ── Location context strip ──────────────────────────────────────────────────
+  // Shows the current neighborhood ranking and how each listing maps onto it
+  const rankColors = ['#2a6000','#3B6D11','#7a4400','#854F0B','#aa0000','#888','#aaa'];
+  const rankBgs    = ['#e6f4d8','#EAF3DE','#fff0cc','#FAEEDA','#fde8e8','#f5f5f3','#f0f0ee'];
+
+  // Which neighborhoods are actually used by active listings
+  const usedNbhds = [...new Set(scored.map(l=>l.nbhd))];
+
+  html += `
+  <div style="margin-top:20px;background:#fff;border:1px solid #e8e8e6;border-radius:12px;padding:16px 20px">
+    <div style="font-size:11px;font-weight:700;color:#D85A30;text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px">
+      📍 Location fit — based on your neighborhood ranking
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">
+      ${nbhdRankOrder.map((name, idx) => {
+        const isUsed = usedNbhds.includes(name);
+        const sc = locationFitScore(name);
+        return `<div style="
+          display:flex;align-items:center;gap:6px;
+          padding:5px 10px;border-radius:20px;
+          background:${isUsed ? rankBgs[Math.min(idx,rankBgs.length-1)] : '#f5f5f3'};
+          border:1px solid ${isUsed ? 'rgba(0,0,0,.08)' : '#eee'};
+          opacity:${isUsed?1:0.55};
+        ">
+          <span style="font-size:10px;font-weight:800;color:${isUsed?rankColors[Math.min(idx,rankColors.length-1)]:'#bbb'}">#${idx+1}</span>
+          <span style="font-size:12px;font-weight:${isUsed?'600':'400'};color:${isUsed?'#1a1a1a':'#aaa'}">${name}</span>
+          <span style="font-size:10px;font-weight:700;color:${isUsed?rankColors[Math.min(idx,rankColors.length-1)]:'#ccc'}">${sc}</span>
+        </div>`;
+      }).join('')}
+    </div>
+    <div style="font-size:11px;color:#aaa;line-height:1.6">
+      Location fit scores are derived from your neighborhood ranking on the Neighborhoods tab.
+      #1 ranked = 100, scores decrease by ~${nbhdRankOrder.length>1?Math.round(80/(nbhdRankOrder.length-1)):0} pts per rank.
+      Neighborhoods not in a listing are dimmed. Adjust the <strong>Location fit</strong> slider in the sidebar to change how much this influences the overall score.
+      <span style="color:#D85A30;cursor:pointer;text-decoration:underline" onclick="show('neighborhoods')">Edit ranking →</span>
+    </div>
+  </div>`;
+
+  el.innerHTML = html;
+}
+
+// ── MAP ───────────────────────────────────────────────────────────────────────
+
+let leafletMap = null;
+let leafletMarkers = [];
+
+function renderMap() {
+  const container = document.getElementById('map-container');
+  if (!container) return;
+
+  // Get all active listings with coords
+  const scored = listings.filter(l => l.status !== 'Passed').map(l => ({...l, ...scoreForListing(l)}));
+  const pinned = scored.map(l => {
+    // Priority: listing's own coords → zip lookup → nbhd centroid
+    const zd = l.zip ? zipLookup(l.zip) : null;
+    const n = NBHDS[l.nbhd];
+    const pinLat = l.lat || (zd && zd.lat) || (n && n.lat);
+    const pinLng = l.lng || (zd && zd.lng) || (n && n.lng);
+    return pinLat && pinLng ? { ...l, pinLat, pinLng } : null;
+  }).filter(Boolean);
+
+  // Init or reuse Leaflet map
+  if (!leafletMap) {
+    leafletMap = L.map('map-container', {
+      center: [34.03, -118.38],
+      zoom: 12,
+      zoomControl: true,
+    });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 18,
+    }).addTo(leafletMap);
+  }
+
+  // Clear old markers
+  leafletMarkers.forEach(m => m.remove());
+  leafletMarkers = [];
+
+  // Add score-badge markers for each listing
+  pinned.forEach(l => {
+    const bg = scoreColor(l.score);
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="
+        background:${bg};
+        color:#fff;
+        font-family:-apple-system,sans-serif;
+        font-size:12px;
+        font-weight:800;
+        padding:5px 9px;
+        border-radius:20px;
+        white-space:nowrap;
+        box-shadow:0 2px 6px rgba(0,0,0,.25);
+        border:2px solid rgba(255,255,255,.8);
+        position:relative;
+      ">${l.score}<div style="
+        position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);
+        width:0;height:0;
+        border-left:5px solid transparent;border-right:5px solid transparent;
+        border-top:7px solid ${bg};
+      "></div></div>`,
+      iconAnchor: [20, 34],
+      popupAnchor: [0, -36],
+    });
+
+    const statusColors = {Toured:'#2a6000','Tour scheduled':'#0044aa',Applied:'#0044aa',Interested:'#7a4400',Passed:'#555'};
+    const statusDot = `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${statusColors[l.status]||'#aaa'};margin-right:5px;vertical-align:middle"></span>`;
+
+    const popup = L.popup({ maxWidth: 220, className: 'apt-popup' }).setContent(`
+      <div style="font-family:-apple-system,sans-serif;padding:2px 0">
+        <div style="font-weight:700;font-size:13px;margin-bottom:3px">${l.addr}</div>
+        <div style="font-size:11px;color:#666;margin-bottom:6px">${l.nbhd}${l.zip ? ' · ' + l.zip : ''}</div>
+        <div style="font-size:12px;margin-bottom:3px">${l.type?l.type+' · ':''}${l.beds}bd · <strong>$${l.rent.toLocaleString()}/mo</strong></div>
+        <div style="font-size:11px;margin-bottom:6px">${statusDot}${l.status}</div>
+        ${l.notes ? `<div style="font-size:11px;color:#888;border-top:1px solid #eee;padding-top:5px;margin-top:4px">${l.notes}</div>` : ''}
+        ${l.url ? `<div style="margin-top:6px"><a href="${l.url}" target="_blank" style="font-size:11px;color:#378ADD">View listing ↗</a></div>` : ''}
+      </div>
+    `);
+
+    const marker = L.marker([l.pinLat, l.pinLng], { icon })
+      .addTo(leafletMap)
+      .bindPopup(popup);
+    leafletMarkers.push(marker);
+  });
+
+  // Fit map to markers if any
+  if (pinned.length > 0) {
+    const bounds = L.latLngBounds(pinned.map(l => [l.pinLat, l.pinLng]));
+    leafletMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+  }
+
+  // Invalidate size in case container was hidden
+  setTimeout(() => leafletMap.invalidateSize(), 50);
+}
+
+// ── NEIGHBORHOODS ─────────────────────────────────────────────────────────────
+
+// Rank order: array of neighborhood names in user-preferred order
+let nbhdRankOrder = Object.keys(NBHDS);
+
+function nbhdScore(name) {
+  const n = NBHDS[name];
+  if (!n) return 0;
+  const tw = weights.nightlife + weights.walk + weights.safety + weights.value;
+  return Math.round((weights.nightlife*n.nightlife + weights.walk*n.walk + weights.safety*n.safety + weights.value*n.value) / tw);
+}
+
+function renderNeighborhoods() {
+  const board = document.getElementById('nbhd-rank-board');
+
+  // Build rank lane labels
+  const laneCount = nbhdRankOrder.length;
+  const CARD_W = 180, CARD_H = 200, GAP = 12;
+  const totalW = laneCount * (CARD_W + GAP) - GAP;
+  board.style.width = '100%';
+  board.style.overflowX = 'auto';
+  board.style.paddingBottom = '8px';
+
+  board.innerHTML = '';
+
+  // Flex row of cards
+  const row = document.createElement('div');
+  row.style.cssText = `display:flex;gap:${GAP}px;align-items:stretch;min-width:max-content`;
+  board.appendChild(row);
+
+  nbhdRankOrder.forEach((name, rank) => {
+    const n = NBHDS[name];
+    const sc = nbhdScore(name);
+    const rentMid = Math.round((n.rent[0]+n.rent[1])/2);
+
+    const card = document.createElement('div');
+    card.dataset.name = name;
+    card.draggable = true;
+    card.style.cssText = `width:${CARD_W}px;flex-shrink:0;background:#fff;border:1px solid #e8e8e6;border-radius:12px;padding:14px;cursor:grab;user-select:none;position:relative;transition:box-shadow .15s,border-color .15s`;
+
+    // Rank badge
+    const rankColors = ['#2a6000','#7a4400','#555','#777','#999','#aaa'];
+    const rankBg = ['#e6f4d8','#fff0cc','#eee','#f5f5f3','#f5f5f3','#f5f5f3'];
+    card.innerHTML = `
+      <div style="position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;background:${rankBg[rank]||'#f5f5f3'};display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:${rankColors[rank]||'#aaa'}">#${rank+1}</div>
+      <div style="font-weight:700;font-size:13px;margin-bottom:2px;padding-right:28px">${name}</div>
+      <div style="font-size:10px;color:#aaa;margin-bottom:10px">~$${rentMid.toLocaleString()}/mo</div>
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px">
+        <div style="width:36px;height:36px;border-radius:50%;background:${scoreBg(sc)};display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <span style="font-size:13px;font-weight:800;color:${scoreColor(sc)}">${sc}</span>
+        </div>
+        <div style="font-size:10px;color:#888;line-height:1.3">Weighted<br>score</div>
+      </div>
+      ${CATEGORIES.filter(c=>c.key!=='rent').map(c=>`
+        <div style="display:flex;align-items:center;gap:5px;margin-bottom:4px">
+          <span style="font-size:10px;color:#aaa;width:62px;flex-shrink:0">${c.label}</span>
+          <div style="flex:1;height:4px;background:#f0f0ee;border-radius:2px;overflow:hidden"><div style="height:100%;width:${n[c.key]}%;background:${c.color};border-radius:2px"></div></div>
+          <span style="font-size:10px;font-weight:600;width:20px;text-align:right">${n[c.key]}</span>
+        </div>`).join('')}
+      <button onclick="event.stopPropagation();removeNbhd('${name}')" style="position:absolute;top:10px;right:10px;background:none;border:none;cursor:pointer;color:#ccc;font-size:16px;line-height:1;z-index:2;padding:2px 4px;border-radius:4px" title="Remove neighborhood" onmouseenter="this.style.color='#c00'" onmouseleave="this.style.color='#ccc'">&times;</button>
+      <div onclick="showNbhdDetail('${name}')" style="position:absolute;bottom:10px;left:14px;font-size:10px;color:#bbb;cursor:pointer;text-decoration:underline">details</div>
+    `;
+
+    // Drag events
+    card.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('text/plain', name);
+      card.style.opacity = '0.4';
+    });
+    card.addEventListener('dragend', () => { card.style.opacity = '1'; });
+    card.addEventListener('dragover', e => {
+      e.preventDefault();
+      card.style.borderColor = '#1a1a1a';
+    });
+    card.addEventListener('dragleave', () => { card.style.borderColor = '#e8e8e6'; });
+    card.addEventListener('drop', e => {
+      e.preventDefault();
+      card.style.borderColor = '#e8e8e6';
+      const draggedName = e.dataTransfer.getData('text/plain');
+      if (draggedName === name) return;
+      const fromIdx = nbhdRankOrder.indexOf(draggedName);
+      const toIdx = nbhdRankOrder.indexOf(name);
+      if (fromIdx < 0 || toIdx < 0) return;
+      nbhdRankOrder.splice(fromIdx, 1);
+      nbhdRankOrder.splice(toIdx, 0, draggedName);
+      renderNeighborhoods();
+      saveAppState();
+    });
+
+    card.addEventListener('click', () => showNbhdDetail(name));
+
+    row.appendChild(card);
+  });
+
+  // Drop zone after last card
+  const dropEnd = document.createElement('div');
+  dropEnd.style.cssText = `width:60px;flex-shrink:0;border:2px dashed #ddd;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#ccc;font-size:20px`;
+  dropEnd.textContent = '→';
+  dropEnd.addEventListener('dragover', e => { e.preventDefault(); dropEnd.style.borderColor='#1a1a1a'; });
+  dropEnd.addEventListener('dragleave', () => { dropEnd.style.borderColor='#ddd'; });
+  dropEnd.addEventListener('drop', e => {
+    e.preventDefault();
+    dropEnd.style.borderColor='#ddd';
+    const draggedName = e.dataTransfer.getData('text/plain');
+    const fromIdx = nbhdRankOrder.indexOf(draggedName);
+    if (fromIdx < 0) return;
+    nbhdRankOrder.splice(fromIdx, 1);
+    nbhdRankOrder.push(draggedName);
+    renderNeighborhoods();
+    saveAppState();
+  });
+  row.appendChild(dropEnd);
+}
+
+function removeNbhd(name) {
+  if (Object.keys(NBHDS).length <= 1) return;
+  delete NBHDS[name];
+  nbhdRankOrder = nbhdRankOrder.filter(n => n !== name);
+  renderNeighborhoods();
+  saveAppState();
+}
+
+function showNbhdDetail(name) {
+  const n = NBHDS[name];
+  if (!n) return;
+  document.getElementById('nbhd-detail').innerHTML = `
+    <div class="detail-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+        <div style="font-weight:700;font-size:15px">${name}</div>
+        <span style="font-size:11px;color:#aaa">Rank #${nbhdRankOrder.indexOf(name)+1}</span>
+      </div>
+      <div style="font-size:12px;color:#aaa;margin-bottom:10px">Rent: $${n.rent[0].toLocaleString()}–$${n.rent[1].toLocaleString()}/mo &middot; Walk Score: ${n.walk}</div>
+      <p style="font-size:13px;color:#555;line-height:1.65">${n.note}</p>
+    </div>`;
+}
+
+// ── ADD NEIGHBORHOOD MODAL ────────────────────────────────────────────────────
+
+function openNbhdModal() {
+  document.getElementById('nbhd-modal').classList.add('on');
+  // Reset state
+  ['nn-name','nn-walk','nn-transit','nn-nightlife','nn-safety','nn-value','nn-rent-lo','nn-rent-hi','nn-note']
+    .forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('nn-status').textContent = '';
+  document.getElementById('nn-status').style.color = '#aaa';
+  document.getElementById('nn-fields').style.opacity = '0.35';
+  document.getElementById('nn-fields').style.pointerEvents = 'none';
+  document.getElementById('nn-save-btn').disabled = true;
+  document.getElementById('nn-save-btn').style.opacity = '0.4';
+  document.getElementById('nn-save-btn').style.cursor = 'not-allowed';
+  document.getElementById('nn-lookup-btn').disabled = false;
+  document.getElementById('nn-lookup-btn').textContent = 'Look up ↗';
+}
+function closeNbhdModal() { document.getElementById('nbhd-modal').classList.remove('on'); }
+
+// nbhd modal click-outside
+setTimeout(() => {
+  const nm = document.getElementById('nbhd-modal');
+  if (nm) nm.addEventListener('click', e => { if (e.target===e.currentTarget) closeNbhdModal(); });
+}, 0);
+
+async function lookupNbhd() {
+  const name = document.getElementById('nn-name').value.trim();
+  if (!name) { setNbhdStatus('Enter a neighborhood name first.', '#e24b4a'); return; }
+
+  const btn = document.getElementById('nn-lookup-btn');
+  btn.disabled = true;
+  btn.textContent = 'Looking up…';
+  setNbhdStatus('Researching ' + name + ' in Los Angeles…', '#aaa');
+
+  const prompt = `You are a Los Angeles real estate and neighborhood expert. Research "${name}" as a neighborhood in Los Angeles, CA and return ONLY a valid JSON object — no markdown, no explanation, no extra text.
+
+Return exactly this shape:
+{
+  "walk": 72,
+  "transit": 55,
+  "nightlife": 68,
+  "safety": 70,
+  "value": 65,
+  "rent_lo": 3200,
+  "rent_hi": 5000,
+  "lat": 34.0522,
+  "lng": -118.2437,
+  "note": "2-3 sentence description of the neighborhood vibe, who lives there, and what it's known for"
+}
+
+Scoring guidelines (0-100 scale, calibrated for a 22-year-old recent grad):
+- walk: Walk Score (use walkscore.com data if known, otherwise estimate from density/amenities)
+- transit: Transit Score (0=no transit, 100=excellent rail+bus coverage)  
+- nightlife: density and quality of bars, restaurants, music venues, social scene for young people
+- safety: relative safety vs LA average (100=very safe like Brentwood, 50=LA average, 30=higher crime)
+- value: rent value for money vs LA market (100=great deal, 50=average, 30=expensive for what you get)
+- rent_lo/rent_hi: realistic 3-bedroom monthly rent range in dollars for this neighborhood in 2026
+- lat/lng: precise coordinates for the center of the neighborhood
+- note: honest, specific description — mention actual streets, venues, vibe
+
+Return ONLY the JSON.`;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 600,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    if (!resp.ok) throw new Error('API error ' + resp.status);
+    const data = await resp.json();
+    const text = (data.content?.find(b => b.type === 'text')?.text || '').trim();
+    const clean = text.replace(/```json|```/g, '').trim();
+    const d = JSON.parse(clean);
+
+    // Fill fields
+    const set = (id, val) => { if (val !== undefined && val !== null) document.getElementById(id).value = val; };
+    set('nn-walk',      d.walk);
+    set('nn-transit',   d.transit);
+    set('nn-nightlife', d.nightlife);
+    set('nn-safety',    d.safety);
+    set('nn-value',     d.value);
+    set('nn-rent-lo',   d.rent_lo);
+    set('nn-rent-hi',   d.rent_hi);
+    set('nn-note',      d.note);
+    // Store lat/lng for later
+    document.getElementById('nn-name').dataset.lat = d.lat || '';
+    document.getElementById('nn-name').dataset.lng = d.lng || '';
+
+    // Unlock fields and save button
+    document.getElementById('nn-fields').style.opacity = '1';
+    document.getElementById('nn-fields').style.pointerEvents = 'auto';
+    document.getElementById('nn-save-btn').disabled = false;
+    document.getElementById('nn-save-btn').style.opacity = '1';
+    document.getElementById('nn-save-btn').style.cursor = 'pointer';
+
+    setNbhdStatus('Data filled — review and adjust if needed, then save.', '#2a6000');
+
+  } catch(err) {
+    setNbhdStatus('Lookup failed. Fill in the scores manually below.', '#e24b4a');
+    // Unlock fields anyway so user can fill manually
+    document.getElementById('nn-fields').style.opacity = '1';
+    document.getElementById('nn-fields').style.pointerEvents = 'auto';
+    document.getElementById('nn-save-btn').disabled = false;
+    document.getElementById('nn-save-btn').style.opacity = '1';
+    document.getElementById('nn-save-btn').style.cursor = 'pointer';
+    console.error(err);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Look up ↗';
+  }
+}
+
+function setNbhdStatus(msg, color) {
+  const el = document.getElementById('nn-status');
+  el.textContent = msg;
+  el.style.color = color;
+}
+
+function addNeighborhood() {
+  const name = document.getElementById('nn-name').value.trim();
+  if (!name) { alert('Enter a neighborhood name.'); return; }
+  if (NBHDS[name]) { alert('Already added.'); return; }
+  const nameEl = document.getElementById('nn-name');
+  NBHDS[name] = {
+    walk:     parseInt(document.getElementById('nn-walk').value)     || 60,
+    transit:  parseInt(document.getElementById('nn-transit').value)  || 50,
+    nightlife:parseInt(document.getElementById('nn-nightlife').value)|| 60,
+    safety:   parseInt(document.getElementById('nn-safety').value)   || 65,
+    value:    parseInt(document.getElementById('nn-value').value)    || 60,
+    rent: [
+      parseInt(document.getElementById('nn-rent-lo').value) || 3000,
+      parseInt(document.getElementById('nn-rent-hi').value) || 5000,
+    ],
+    lat:  parseFloat(nameEl.dataset.lat) || null,
+    lng:  parseFloat(nameEl.dataset.lng) || null,
+    note: document.getElementById('nn-note').value.trim() || name + ' neighborhood.',
+  };
+  nbhdRankOrder.push(name);
+  closeNbhdModal();
+  renderNeighborhoods();
+  saveAppState();
+}
+
+// ── LISTING ACTIONS ───────────────────────────────────────────────────────────
+
+function selectListing(id) {
+  activeId = id;
+  renderAll();
+}
+
+function removeListing(id) {
+  listings = listings.filter(l=>l.id!==id);
+  if (activeId===id) activeId = listings[0]?.id||null;
+  renderAll();
+}
+
+function openModal() {
+  document.getElementById('modal').classList.add('on');
+  document.getElementById('f-url').value = '';
+  document.getElementById('f-zip').value = '';
+  document.getElementById('f-nbhd').value = '';
+  document.getElementById('f-nbhd-resolved').textContent = '';
+  document.getElementById('parse-status').textContent = '';
+  document.getElementById('url-source').style.display = 'none';
+}
+function closeModal() { document.getElementById('modal').classList.remove('on'); }
+
+document.getElementById('modal').addEventListener('click', e => {
+  if (e.target===e.currentTarget) closeModal();
+});
+
+// ── URL PARSER ────────────────────────────────────────────────────────────────
+
+// Neighborhood inference map — city/area keywords → neighborhood name
+const NBHD_MAP = [
+  { keys: ['echo-park','echo_park','echopark'],                       nbhd: 'Echo Park'   },
+  { keys: ['silver-lake','silver_lake','silverlake'],                 nbhd: 'Silver Lake' },
+  { keys: ['culver-city','culver_city','culvercity'],                 nbhd: 'Culver City' },
+  { keys: ['mar-vista','mar_vista','marvista'],                       nbhd: 'Mar Vista'   },
+  { keys: ['los-feliz','los_feliz','losfeliz'],                       nbhd: 'Los Feliz'   },
+  { keys: ['west-los-angeles','west-la','westla','brentwood',
+           'santa-monica','venice','marina-del-rey','playa-vista',
+           'westwood','sawtelle','palms','westchester'],              nbhd: 'West LA'     },
+];
+
+function inferNbhd(slug) {
+  const s = slug.toLowerCase();
+  for (const {keys, nbhd} of NBHD_MAP) {
+    if (keys.some(k => s.includes(k))) return nbhd;
+  }
+  // city param fallback
+  if (s.includes('los-angeles') || s.includes('los_angeles')) return 'Other';
+  return 'Other';
+}
+
+function parseZillow(u) {
+  // e.g. /homedetails/4312-Glencoe-Ave-Los-Angeles-CA-90066/12345_zpid/
+  const m = u.pathname.match(/homedetails\/([^/]+)/);
+  if (!m) return null;
+  const slug = m[1];
+  // Extract zip (5-digit number after CA-)
+  const zipM = slug.match(/-CA-?(\d{5})/i) || slug.match(/(\d{5})/);
+  const zip = zipM ? zipM[1] : null;
+  // Split on CA- or zip to get address portion
+  const addrPart = slug.split(/-CA-|-ca-/)[0];
+  const addr = addrPart.replace(/-/g, ' ').trim();
+  // Resolve neighborhood from zip
+  const zd = zip ? zipLookup(zip) : null;
+  const nbhd = (zd ? zd.nbhd : null) || inferNbhd(slug);
+  // Beds from slug
+  const bedsM = slug.match(/(\d)-bed|(\d)br/i);
+  const beds = bedsM ? parseInt(bedsM[1]||bedsM[2]) : null;
+  const zpid = slug.match(/(\d{7,})/)?.[1];
+  return { addr, zip, nbhd, beds, rent: 0, notes: zpid ? `Zillow ID: ${zpid}` : '' };
+}
+
+function parseApartments(u) {
+  // apartments.com URLs:
+  // /listing-name-city-state/id/  or  /city-state/complex-name/id/
+  const parts = u.pathname.replace(/^\/|\/$/g, '').split('/').filter(Boolean);
+  let addr = '', nbhd = 'Other', beds = null, rent = 0, notes = '';
+
+  // Try each path segment for useful info
+  for (const seg of parts) {
+    const s = seg.toLowerCase();
+    // Check for neighborhood hints in any segment
+    const inferred = inferNbhd(s);
+    if (inferred !== 'Other') nbhd = inferred;
+
+    // Listing name segment often looks like "the-grove-apartments-culver-city-ca"
+    // Try to extract a human-readable name
+    if (seg.length > 15 && !seg.match(/^\d+$/) && nbhd === 'Other') {
+      nbhd = inferNbhd(seg);
+    }
+
+    // beds hint
+    const bedsM = s.match(/(\d)-bed|(\d)br|(\d)bedroom/);
+    if (bedsM) beds = parseInt(bedsM[1]||bedsM[2]||bedsM[3]);
+
+    // rent hint in URL params
+    const rentM = s.match(/rent[=-](\d{3,5})/);
+    if (rentM) rent = parseInt(rentM[1]);
+  }
+
+  // Build a readable complex name from the first long slug segment
+  const nameSeg = parts.find(p => p.length > 10 && !p.match(/^[a-z]{2}$/));
+  if (nameSeg) {
+    // Remove trailing city/state patterns like "-los-angeles-ca" or "-culver-city-ca"
+    const cleaned = nameSeg
+      .replace(/-[a-z]{2}$/, '')        // trailing state
+      .replace(/-(los-angeles|culver-city|echo-park|silver-lake|mar-vista|los-feliz|west-la|santa-monica|venice|marina-del-rey)(-ca)?$/i, '')
+      .replace(/-/g, ' ')
+      .replace(/\w/g, l => l.toUpperCase())
+      .trim();
+    addr = cleaned;
+    notes = `Apartments.com listing`;
+  }
+
+  // Try query params for rent/beds
+  u.searchParams.forEach((v, k) => {
+    if (k.includes('price') || k.includes('rent')) rent = parseInt(v)||rent;
+    if (k.includes('bed')) beds = parseInt(v)||beds;
+  });
+
+  return { addr: addr || 'See link', nbhd, beds, rent, notes };
+}
+
+function parseUrl() {
+  const raw = document.getElementById('f-url').value.trim();
+  if (!raw) { setStatus('Paste a Zillow or Apartments.com URL first.', '#e24b4a'); return; }
+
+  const btn = document.getElementById('parse-btn');
+  btn.textContent = 'Parsing…';
+
+  let result = null;
+  let hostname = '';
+
+  try {
+    const u = new URL(raw);
+    hostname = u.hostname.replace('www.', '');
+
+    if (hostname.includes('zillow.com')) {
+      result = parseZillow(u);
+    } else if (hostname.includes('apartments.com')) {
+      result = parseApartments(u);
+    } else if (hostname.includes('redfin.com') || hostname.includes('realtor.com') ||
+               hostname.includes('westsiderentals.com') || hostname.includes('hotpads.com')) {
+      // Generic fallback: pull address-like tokens from path
+      const slug = u.pathname.replace(/\//g, ' ').replace(/-/g,' ').trim();
+      result = {
+        addr: slug.substring(0, 60),
+        nbhd: inferNbhd(u.pathname),
+        beds: null, rent: 0,
+        notes: `From ${hostname}`
+      };
+    } else {
+      setStatus('Unsupported site. Try Zillow, Apartments.com, Redfin, or fill in manually.', '#e24b4a');
+      btn.textContent = 'Auto-fill ↗';
+      return;
+    }
+  } catch(e) {
+    setStatus('Invalid URL — make sure to include https://', '#e24b4a');
+    btn.textContent = 'Auto-fill ↗';
+    return;
+  }
+
+  if (!result) {
+    setStatus('Could not parse this URL structure. Fill in manually below.', '#e24b4a');
+    btn.textContent = 'Auto-fill ↗';
+    return;
+  }
+
+  // Fill fields
+  if (result.addr)  document.getElementById('f-addr').value = result.addr;
+  if (result.zip) {
+    document.getElementById('f-zip').value = result.zip;
+    onZipInput(result.zip);
+  } else if (result.nbhd) {
+    document.getElementById('f-nbhd').value = result.nbhd;
+    document.getElementById('f-nbhd-resolved').textContent = '→ ' + result.nbhd + ' (from URL)';
+    document.getElementById('f-nbhd-resolved').style.color = '#888';
+  }
+  if (result.beds)  setSelect('f-beds', String(result.beds));
+  if (result.rent > 0) document.getElementById('f-rent').value = result.rent;
+  if (result.notes) document.getElementById('f-notes').value = result.notes;
+
+  // Score what got filled
+  const goodAddr = result.addr && result.addr !== 'See link' && result.addr.match(/\d/);
+  const goodNbhd = result.nbhd && result.nbhd !== 'Other';
+  const goodRent = result.rent > 0;
+  const filledCount = [goodAddr, goodNbhd, goodRent].filter(Boolean).length;
+  const pct = Math.round(filledCount / 3 * 100);
+
+  const msg = pct >= 66
+    ? `Auto-filled ${pct}% — review and adjust below`
+    : `Partial fill (${pct}%) — please complete the fields below`;
+  setStatus(msg, pct >= 66 ? '#2a6000' : '#7a4400');
+
+  const src = document.getElementById('url-source');
+  src.style.display = 'block';
+  src.innerHTML = `Source: <a href="${raw}" target="_blank" style="color:#378ADD">${hostname} ↗</a>`;
+
+  btn.textContent = 'Auto-fill ↗';
+}
+
+function setStatus(msg, color) {
+  const el = document.getElementById('parse-status');
+  el.textContent = msg;
+  el.style.color = color;
+}
+
+function setSelect(id, val) {
+  const sel = document.getElementById(id);
+  for (let o of sel.options) {
+    if (o.value === val || o.text === val) { sel.value = o.value; return; }
+  }
+  // If not found, select "Other" if it exists
+  for (let o of sel.options) {
+    if (o.value === 'Other' || o.text === 'Other') { sel.value = o.value; return; }
+  }
+}
+
+async function addListing() {
+  const addr = document.getElementById('f-addr').value.trim();
+  if (!addr) { alert('Please enter an address.'); return; }
+  const zip = document.getElementById('f-zip').value.trim();
+
+  // If zip is unknown, look it up before saving
+  let nbhd = document.getElementById('f-nbhd').value || 'Other';
+  if (zip.length === 5) {
+    const zd = zipLookup(zip);
+    if (zd) {
+      nbhd = ensureNbhdFromZip(zip) || nbhd;
+    } else if (!nbhd || nbhd === 'Other') {
+      // Trigger lookup and wait for it to resolve
+      const resolved = await lookupUnknownZip(zip, 'f-nbhd-resolved', 'f-nbhd');
+      if (resolved) nbhd = resolved;
+    }
+  }
+
+  // Get precise coords from zip (may have just been populated by lookup)
+  const zd = zip ? zipLookup(zip) : null;
+  const l = {
+    id: nextId++,
+    addr,
+    zip:    zip || null,
+    nbhd,
+    lat:    zd ? zd.lat : null,
+    lng:    zd ? zd.lng : null,
+    type:   document.getElementById('f-type').value || null,
+    beds:   parseInt(document.getElementById('f-beds').value),
+    rent:   parseInt(document.getElementById('f-rent').value)||0,
+    status: document.getElementById('f-status').value,
+    date:   document.getElementById('f-date').value,
+    notes:  document.getElementById('f-notes').value.trim(),
+    url:    document.getElementById('f-url').value.trim() || null,
+  };
+  listings.push(l);
+  activeId = l.id;
+  closeModal();
+  ['f-url','f-addr','f-zip','f-rent','f-date','f-notes'].forEach(id=>{ document.getElementById(id).value=''; });
+  document.getElementById('f-type').value='';
+  document.getElementById('f-nbhd').value = '';
+  document.getElementById('f-nbhd-resolved').textContent = '';
+  renderAll();
+}
+
+// ── EDIT LISTING ─────────────────────────────────────────────────────────────
+
+function openEditModal(id) {
+  const l = listings.find(x => x.id === id);
+  if (!l) return;
+  document.getElementById('e-id').value = id;
+  document.getElementById('e-addr').value = l.addr || '';
+  document.getElementById('e-zip').value = l.zip || '';
+  document.getElementById('e-nbhd').value = l.nbhd || '';
+  document.getElementById('e-nbhd-resolved').textContent = l.nbhd ? '→ ' + l.nbhd : '';
+  document.getElementById('e-nbhd-resolved').style.color = '#2a6000';
+  setSelectVal('e-type', l.type || '');
+  setSelectVal('e-beds', String(l.beds || 3));
+  document.getElementById('e-rent').value = l.rent || '';
+  setSelectVal('e-status', l.status || 'Interested');
+  document.getElementById('e-date').value = l.date || '';
+  document.getElementById('e-notes').value = l.notes || '';
+  document.getElementById('edit-modal').classList.add('on');
+}
+
+function closeEditModal() {
+  document.getElementById('edit-modal').classList.remove('on');
+}
+
+// onZipInputEdit defined above with API lookup
+
+function saveEdit() {
+  const id = parseInt(document.getElementById('e-id').value);
+  const idx = listings.findIndex(x => x.id === id);
+  if (idx < 0) return;
+  const zip = document.getElementById('e-zip').value.trim();
+  let nbhd = document.getElementById('e-nbhd').value || listings[idx].nbhd;
+  let lat = listings[idx].lat, lng = listings[idx].lng;
+  if (zip.length === 5) {
+    const resolved = ensureNbhdFromZip(zip);
+    if (resolved) nbhd = resolved;
+    const zd = zipLookup(zip);
+    if (zd) { lat = zd.lat; lng = zd.lng; }
+  }
+  listings[idx] = {
+    ...listings[idx],
+    addr:   document.getElementById('e-addr').value.trim(),
+    zip,
+    nbhd,
+    lat, lng,
+    type:   document.getElementById('e-type').value || null,
+    beds:   parseInt(document.getElementById('e-beds').value),
+    rent:   parseInt(document.getElementById('e-rent').value) || 0,
+    status: document.getElementById('e-status').value,
+    date:   document.getElementById('e-date').value,
+    notes:  document.getElementById('e-notes').value.trim(),
+  };
+  closeEditModal();
+  renderAll();
+}
+
+function setSelectVal(id, val) {
+  const sel = document.getElementById(id);
+  if (!sel) return;
+  for (let o of sel.options) { if (o.value === val || o.text === val) { sel.value = o.value; return; } }
+}
+
+setTimeout(() => {
+  const em = document.getElementById('edit-modal');
+  if (em) em.addEventListener('click', e => { if (e.target === e.currentTarget) closeEditModal(); });
+}, 0);
+
+// ── ROOMMATE TOGGLE ───────────────────────────────────────────────────────────
+window._ppDiv = 4;
+function togglePP() {
+  window._ppDiv = window._ppDiv === 4 ? 3 : 4;
+  renderOverview();
+}
+
+// ── TABS & RENDER ALL ─────────────────────────────────────────────────────────
+
+function show(tab) {
+  ['overview','neighborhoods','compare'].forEach((t,i)=>{
+    document.getElementById('pane-'+t).classList.toggle('on',t===tab);
+    document.querySelectorAll('.tab')[i].classList.toggle('on',t===tab);
+  });
+  if (tab==='compare') {
+    renderCompare();
+    setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 60);
+  }
+  if (tab==='neighborhoods') renderNeighborhoods();
+}
+
+function renderAll() {
+  saveAppState();
+  renderSidebar();
+  renderOverview();
+  const activeTab = ['overview','neighborhoods','compare'].find(t=>document.getElementById('pane-'+t).classList.contains('on'))||'overview';
+  if (activeTab==='compare') renderCompare();
+  if (activeTab==='neighborhoods') renderNeighborhoods();
+}
+
+// ── SHARED PERSISTENCE ────────────────────────────────────────────────────────
+const STATE_KEY = 'la-apt-tracker-state-v2';
+
+async function saveAppState() {
+  try {
+    const state = {
+      listings,
+      nextId,
+      activeId,
+      weights,
+      nbhdRankOrder,
+      // Save any user-added/API-fetched neighborhoods not in the original NBHDS
+      customNbhds: Object.fromEntries(
+        Object.entries(NBHDS).filter(([k]) => !ORIGINAL_NBHD_KEYS.has(k))
+      ),
+      customZips: Object.fromEntries(
+        Object.entries(ZIP_DATA).filter(([k]) => !ORIGINAL_ZIP_KEYS.has(k))
+      ),
+    };
+    await window.storage.set(STATE_KEY, JSON.stringify(state), true);
+  } catch(e) { console.warn('save failed', e); }
+}
+
+async function loadAppState() {
+  try {
+    const result = await window.storage.get(STATE_KEY, true);
+    if (!result || !result.value) return false;
+    const state = JSON.parse(result.value);
+
+    if (state.listings && state.listings.length) {
+      listings = state.listings;
+      nextId = state.nextId || (Math.max(...listings.map(l=>l.id)) + 1);
+      activeId = state.activeId || listings[0]?.id || null;
+    }
+    if (state.weights) Object.assign(weights, state.weights);
+    if (state.customNbhds) Object.assign(NBHDS, state.customNbhds);
+    if (state.customZips)  Object.assign(ZIP_DATA, state.customZips);
+    if (state.nbhdRankOrder && state.nbhdRankOrder.length) {
+      // Merge: keep saved order, append any new default nbhds not yet ranked
+      const saved = state.nbhdRankOrder.filter(n => NBHDS[n]);
+      const unseen = nbhdRankOrder.filter(n => !saved.includes(n));
+      nbhdRankOrder.splice(0, nbhdRankOrder.length, ...saved, ...unseen);
+    }
+    return true;
+  } catch(e) {
+    console.warn('load failed', e);
+    return false;
+  }
+}
+
+// Poll for state changes from other users every 8s
+let _statePollTimer = null;
+function startStatePoll() {
+  if (_statePollTimer) return;
+  _statePollTimer = setInterval(async () => {
+    try {
+      const result = await window.storage.get(STATE_KEY, true);
+      if (!result || !result.value) return;
+      const state = JSON.parse(result.value);
+      // Only update if listings changed (compare by count + last id as proxy)
+      const remoteLastId = state.listings?.length ? Math.max(...state.listings.map(l=>l.id)) : 0;
+      const localLastId  = listings.length ? Math.max(...listings.map(l=>l.id)) : 0;
+      if (state.listings?.length !== listings.length || remoteLastId !== localLastId) {
+        if (state.listings?.length) {
+          listings = state.listings;
+          nextId = state.nextId || remoteLastId + 1;
+          activeId = activeId || listings[0]?.id || null;
+        }
+        if (state.customNbhds) Object.assign(NBHDS, state.customNbhds);
+        if (state.customZips)  Object.assign(ZIP_DATA, state.customZips);
+        renderSidebar();
+        renderOverview();
+        const activeTab = ['overview','neighborhoods','compare'].find(t=>document.getElementById('pane-'+t)?.classList.contains('on'))||'overview';
+        if (activeTab==='compare') renderCompare();
+        showSyncToast('Listings updated by a roommate');
+      }
+    } catch(e) {}
+  }, 8000);
+}
+
+function showSyncToast(msg) {
+  let toast = document.getElementById('sync-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'sync-toast';
+    toast.style.cssText = 'position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:#fff;font-size:12px;padding:7px 16px;border-radius:20px;z-index:500;opacity:0;transition:opacity .3s;pointer-events:none;font-family:-apple-system,sans-serif';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.style.opacity = '1';
+  setTimeout(() => { toast.style.opacity = '0'; }, 3000);
+}
+
+// Days counter
+const days = Math.ceil((new Date('2026-08-01')-new Date())/864e5);
+const chip = document.getElementById('days-chip');
+chip.textContent = days+' days to Aug 1';
+chip.className = 'days-chip badge '+(days<30?'b-red':days<50?'b-amber':'b-blue');
+
+// Record which keys are "original" so we know what's custom
+const ORIGINAL_NBHD_KEYS = new Set(Object.keys(NBHDS));
+const ORIGINAL_ZIP_KEYS  = new Set(Object.keys(ZIP_DATA));
+
+// Boot: load saved state, then render
+loadAppState().then(() => {
+  renderAll();
+  startStatePoll();
+});
+</script>
+
+<!-- ADD NEIGHBORHOOD MODAL -->
+<div class="modal-overlay" id="nbhd-modal">
+  <div class="modal" style="width:500px">
+    <h3>Add a neighborhood</h3>
+
+    <!-- Lookup bar -->
+    <div style="margin-bottom:14px">
+      <label>Neighborhood name</label>
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <input id="nn-name" type="text" placeholder="e.g. Koreatown, Glassell Park, Palms…" style="flex:1" onkeydown="if(event.key==='Enter')lookupNbhd()">
+        <button class="btn-primary" id="nn-lookup-btn" onclick="lookupNbhd()" style="white-space:nowrap;padding:8px 14px">Look up ↗</button>
+      </div>
+      <div id="nn-status" style="font-size:11px;min-height:16px;margin-top:6px;color:#aaa"></div>
+    </div>
+
+    <div id="nn-fields" style="opacity:0.35;pointer-events:none;transition:opacity .2s">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+        <div style="flex:1;height:1px;background:#eee"></div>
+        <span style="font-size:11px;color:#bbb">review &amp; adjust</span>
+        <div style="flex:1;height:1px;background:#eee"></div>
+      </div>
+      <div class="form-row full" style="margin-bottom:10px">
+        <div><label>Vibe / description</label><input id="nn-note" type="text" placeholder="Auto-filled…"></div>
+      </div>
+      <div style="font-size:11px;font-weight:700;color:#bbb;letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px">Scores (0–100)</div>
+      <div class="form-row">
+        <div><label>Walk Score</label><input id="nn-walk" type="number" min="0" max="100" placeholder="—"></div>
+        <div><label>Transit Score</label><input id="nn-transit" type="number" min="0" max="100" placeholder="—"></div>
+      </div>
+      <div class="form-row">
+        <div><label>Nightlife</label><input id="nn-nightlife" type="number" min="0" max="100" placeholder="—"></div>
+        <div><label>Safety</label><input id="nn-safety" type="number" min="0" max="100" placeholder="—"></div>
+      </div>
+      <div class="form-row">
+        <div><label>Value for money</label><input id="nn-value" type="number" min="0" max="100" placeholder="—"></div>
+        <div></div>
+      </div>
+      <div style="font-size:11px;font-weight:700;color:#bbb;letter-spacing:.05em;text-transform:uppercase;margin:12px 0 8px">Rent range / mo</div>
+      <div class="form-row">
+        <div><label>Min ($)</label><input id="nn-rent-lo" type="number" placeholder="—"></div>
+        <div><label>Max ($)</label><input id="nn-rent-hi" type="number" placeholder="—"></div>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn-cancel" onclick="closeNbhdModal()">Cancel</button>
+      <button class="btn-primary" id="nn-save-btn" onclick="addNeighborhood()" disabled style="opacity:0.4;cursor:not-allowed">Add neighborhood</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- EDIT MODAL -->
+<div class="modal-overlay" id="edit-modal">
+  <div class="modal" style="width:500px">
+    <h3>Edit listing</h3>
+    <input type="hidden" id="e-id">
+    <div class="form-row">
+      <div><label>Address</label><input id="e-addr" type="text"></div>
+      <div>
+        <label>Zip code</label>
+        <div style="display:flex;gap:6px;align-items:center">
+          <input id="e-zip" type="text" maxlength="5" style="width:90px;flex-shrink:0" oninput="onZipInputEdit(this.value)">
+          <span id="e-nbhd-resolved" style="font-size:12px;color:#888;flex:1"></span>
+        </div>
+        <input type="hidden" id="e-nbhd" value="">
+      </div>
+    </div>
+    <div class="form-row" style="grid-template-columns:1fr 1fr 1fr">
+      <div><label>Type</label>
+        <select id="e-type">
+          <option value="">— Select —</option>
+          <option>Apartment</option>
+          <option>Townhouse</option>
+          <option>House</option>
+          <option>Condo</option>
+          <option>Duplex</option>
+          <option>Studio</option>
+          <option>Loft</option>
+        </select>
+      </div>
+      <div><label>Beds</label><select id="e-beds"><option>3</option><option>4</option></select></div>
+      <div><label>Monthly rent ($)</label><input id="e-rent" type="number"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Status</label>
+        <select id="e-status">
+          <option>Interested</option><option>Tour scheduled</option><option>Toured</option><option>Applied</option><option>Passed</option>
+        </select>
+      </div>
+      <div><label>Tour date</label><input id="e-date" type="date"></div>
+    </div>
+    <div class="form-row full"><label>Notes</label><textarea id="e-notes"></textarea></div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeEditModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveEdit()">Save changes</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+
+<!-- ── CHAT WIDGET ─────────────────────────────────────────────────────────── -->
+<style>
+#chat-widget {
+  position: fixed;
+  bottom: 0;
+  right: 24px;
+  width: 320px;
+  z-index: 200;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+#chat-bar {
+  background: #1a1a1a;
+  color: #fff;
+  border-radius: 10px 10px 0 0;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+}
+#chat-bar-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+#chat-unread {
+  background: #E24B4A; color: #fff;
+  font-size: 10px; font-weight: 700;
+  padding: 1px 6px; border-radius: 20px;
+  display: none;
+}
+#chat-panel {
+  background: #fff;
+  border: 1px solid #e8e8e6;
+  border-bottom: none;
+  border-radius: 0;
+  display: none;
+  flex-direction: column;
+  height: 340px;
+  transition: height .2s;
+}
+#chat-panel.expanded { height: 500px; }
+#chat-panel.open { display: flex; }
+#chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #fafaf8;
+}
+.chat-msg { max-width: 82%; }
+.chat-msg.mine { align-self: flex-end; }
+.chat-msg.theirs { align-self: flex-start; }
+.chat-bubble {
+  padding: 7px 11px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+.mine .chat-bubble { background: #1a1a1a; color: #fff; border-bottom-right-radius: 4px; }
+.theirs .chat-bubble { background: #eee; color: #1a1a1a; border-bottom-left-radius: 4px; }
+.chat-meta { font-size: 10px; color: #bbb; margin-top: 3px; }
+.mine .chat-meta { text-align: right; }
+#chat-input-row {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid #eee;
+  background: #fff;
+  align-items: flex-end;
+}
+#chat-input {
+  flex: 1;
+  border: 1px solid #ddd;
+  border-radius: 18px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  resize: none;
+  max-height: 80px;
+  overflow-y: auto;
+  line-height: 1.4;
+}
+#chat-input:focus { border-color: #1a1a1a; }
+#chat-send {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: #1a1a1a;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+#chat-send:hover { background: #333; }
+#chat-name-bar {
+  padding: 8px 12px;
+  border-bottom: 1px solid #eee;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+}
+#chat-name-input {
+  border: none;
+  font-size: 12px;
+  color: #888;
+  font-family: inherit;
+  outline: none;
+  flex: 1;
+  background: transparent;
+}
+#chat-expand-btn {
+  background: none; border: none; cursor: pointer;
+  color: #bbb; font-size: 16px; padding: 0 2px;
+  line-height: 1;
+}
+#chat-expand-btn:hover { color: #555; }
+.chat-sys {
+  text-align: center;
+  font-size: 10px;
+  color: #bbb;
+  margin: 2px 0;
+}
+</style>
+
+<div id="chat-widget">
+  <div id="chat-panel">
+    <div id="chat-name-bar">
+      <span style="font-size:11px;color:#aaa;font-weight:600;white-space:nowrap">YOUR NAME:</span>
+      <input id="chat-name-input" type="text" placeholder="e.g. Jordan" maxlength="20">
+      <button id="chat-expand-btn" onclick="toggleChatExpand()" title="Expand chat">⤢</button>
+    </div>
+    <div id="chat-messages"></div>
+    <div id="chat-input-row">
+      <textarea id="chat-input" rows="1" placeholder="Message the group…" oninput="autoResizeChatInput(this)" onkeydown="chatKeydown(event)"></textarea>
+      <button id="chat-send" onclick="sendChatMsg()" aria-label="Send">↑</button>
+    </div>
+  </div>
+  <div id="chat-bar" onclick="toggleChat()">
+    <div id="chat-bar-title">
+      <span>💬</span>
+      <span>Group chat</span>
+      <span id="chat-unread"></span>
+    </div>
+    <span id="chat-chevron" style="font-size:12px;color:#aaa">▲</span>
+  </div>
+</div>
+
+<script>
+// ── CHAT ──────────────────────────────────────────────────────────────────────
+let chatOpen = false;
+let chatExpanded = false;
+let chatMessages = [];
+let chatLastSeen = 0;
+let chatPollTimer = null;
+const CHAT_KEY = 'la-apt-chat-v1';
+
+function toggleChat() {
+  chatOpen = !chatOpen;
+  const panel = document.getElementById('chat-panel');
+  const chevron = document.getElementById('chat-chevron');
+  panel.classList.toggle('open', chatOpen);
+  chevron.textContent = chatOpen ? '▼' : '▲';
+  if (chatOpen) {
+    chatLastSeen = Date.now();
+    clearUnread();
+    scrollChatBottom();
+    document.getElementById('chat-input').focus();
+    startChatPoll();
+  } else {
+    stopChatPoll();
+  }
+}
+
+function toggleChatExpand() {
+  chatExpanded = !chatExpanded;
+  document.getElementById('chat-panel').classList.toggle('expanded', chatExpanded);
+  document.getElementById('chat-expand-btn').textContent = chatExpanded ? '⤡' : '⤢';
+  scrollChatBottom();
+}
+
+function clearUnread() {
+  const el = document.getElementById('chat-unread');
+  el.style.display = 'none';
+  el.textContent = '';
+}
+
+function showUnread(count) {
+  if (chatOpen) return;
+  const el = document.getElementById('chat-unread');
+  el.textContent = count > 9 ? '9+' : count;
+  el.style.display = 'inline-block';
+}
+
+function autoResizeChatInput(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 80) + 'px';
+}
+
+function chatKeydown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendChatMsg();
+  }
+}
+
+function myName() {
+  const v = document.getElementById('chat-name-input').value.trim();
+  return v || 'Anonymous';
+}
+
+async function loadMessages() {
+  try {
+    const result = await window.storage.get(CHAT_KEY, true);
+    if (result && result.value) {
+      chatMessages = JSON.parse(result.value);
+    }
+  } catch(e) {
+    chatMessages = [];
+  }
+  renderChatMessages();
+}
+
+async function saveMessages() {
+  try {
+    await window.storage.set(CHAT_KEY, JSON.stringify(chatMessages.slice(-200)), true);
+  } catch(e) {}
+}
+
+function sendChatMsg() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+  const msg = {
+    id: Date.now() + Math.random(),
+    name: myName(),
+    text,
+    ts: Date.now(),
+  };
+  chatMessages.push(msg);
+  input.value = '';
+  input.style.height = 'auto';
+  saveMessages();
+  renderChatMessages();
+  scrollChatBottom();
+}
+
+function renderChatMessages() {
+  const el = document.getElementById('chat-messages');
+  if (!chatMessages.length) {
+    el.innerHTML = '<div class="chat-sys">No messages yet. Say hi to the group!</div>';
+    return;
+  }
+  const me = myName();
+  let html = '';
+  let lastDate = '';
+  chatMessages.forEach(msg => {
+    const d = new Date(msg.ts);
+    const dateStr = d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    const timeStr = d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+    if (dateStr !== lastDate) {
+      html += `<div class="chat-sys">${dateStr}</div>`;
+      lastDate = dateStr;
+    }
+    const isMine = msg.name === me;
+    html += `<div class="chat-msg ${isMine?'mine':'theirs'}">
+      <div class="chat-bubble">${escapeHtml(msg.text)}</div>
+      <div class="chat-meta">${isMine?'':escapeHtml(msg.name)+' · '}${timeStr}</div>
+    </div>`;
+  });
+  el.innerHTML = html;
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function scrollChatBottom() {
+  const el = document.getElementById('chat-messages');
+  requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
+}
+
+// Poll for new messages every 5s when chat is open
+function startChatPoll() {
+  stopChatPoll();
+  chatPollTimer = setInterval(async () => {
+    const prevCount = chatMessages.length;
+    await loadMessages();
+    const newCount = chatMessages.length - prevCount;
+    if (!chatOpen && newCount > 0) showUnread(newCount);
+    if (chatOpen && newCount > 0) scrollChatBottom();
+  }, 5000);
+}
+function stopChatPoll() {
+  if (chatPollTimer) { clearInterval(chatPollTimer); chatPollTimer = null; }
+}
+
+// Load name from localStorage if saved
+(function() {
+  try {
+    const saved = localStorage.getItem('chat-name');
+    if (saved) document.getElementById('chat-name-input').value = saved;
+  } catch(e) {}
+  document.getElementById('chat-name-input').addEventListener('change', function() {
+    try { localStorage.setItem('chat-name', this.value); } catch(e) {}
+  });
+})();
+
+// Init
+loadMessages();
+</script>
+
+</body>
+</html>
